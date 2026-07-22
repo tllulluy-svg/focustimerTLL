@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FocusTimer — App de Estudio Pomodoro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0d1117;
+    --surface:   #161b22;
+    --card:      #21262d;
+    --border:    #30363d;
+    --accent:    #2f81f7;
+    --accent2:   #388bfd;
+    --green:     #3fb950;
+    --gold:      #d29922;
+    --red:       #f85149;
+    --text:      #e6edf3;
+    --muted:     #8b949e;
+    --mono:      'JetBrains Mono', monospace;
+    --sans:      'Inter', sans-serif;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: rgba(13,17,23,0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 2rem; height: 60px;
+  }
+  .nav-logo {
+    font-family: var(--mono); font-size: 1.1rem; font-weight: 700;
+    color: var(--accent); letter-spacing: -0.02em;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .nav-links { display: flex; gap: 2rem; }
+  .nav-links a {
+    color: var(--muted); text-decoration: none; font-size: 0.9rem;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--text); }
+  .nav-cta {
+    background: var(--accent); color: #fff; border: none;
+    padding: 0.45rem 1.2rem; border-radius: 6px;
+    font-size: 0.875rem; font-weight: 600; cursor: pointer;
+    text-decoration: none; transition: background 0.2s;
+  }
+  .nav-cta:hover { background: var(--accent2); }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    padding: 80px 2rem 4rem;
+    position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute; top: -200px; left: 50%; transform: translateX(-50%);
+    width: 600px; height: 600px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(47,129,247,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(47,129,247,0.1); border: 1px solid rgba(47,129,247,0.3);
+    color: var(--accent); border-radius: 99px;
+    padding: 4px 14px; font-size: 0.8rem; font-weight: 500;
+    margin-bottom: 1.5rem; letter-spacing: 0.02em;
+  }
+  .hero-badge span { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+  .hero h1 {
+    font-size: clamp(2.4rem, 6vw, 4.2rem);
+    font-weight: 700; line-height: 1.1;
+    letter-spacing: -0.03em; margin-bottom: 1.2rem;
+  }
+  .hero h1 em {
+    font-style: normal; color: var(--accent);
+  }
+
+  .hero p {
+    font-size: 1.15rem; color: var(--muted);
+    max-width: 520px; margin: 0 auto 2.5rem;
+    line-height: 1.7;
+  }
+
+  .hero-btns {
+    display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;
+    margin-bottom: 4rem;
+  }
+  .btn-primary {
+    background: var(--accent); color: #fff; border: none;
+    padding: 0.8rem 2rem; border-radius: 8px;
+    font-size: 1rem; font-weight: 600; cursor: pointer;
+    text-decoration: none; display: flex; align-items: center; gap: 8px;
+    transition: background 0.2s, transform 0.15s;
+  }
+  .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+  .btn-secondary {
+    background: transparent; color: var(--text);
+    border: 1px solid var(--border);
+    padding: 0.8rem 2rem; border-radius: 8px;
+    font-size: 1rem; font-weight: 500; cursor: pointer;
+    text-decoration: none; transition: border-color 0.2s, transform 0.15s;
+  }
+  .btn-secondary:hover { border-color: var(--muted); transform: translateY(-1px); }
+
+  /* ── MOCK APP ── */
+  .hero-mock {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    width: min(580px, 100%);
+    overflow: hidden;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(47,129,247,0.1);
+  }
+  .mock-bar {
+    background: var(--card);
+    padding: 10px 14px;
+    display: flex; align-items: center; gap: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .mock-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .mock-title {
+    font-family: var(--mono); font-size: 0.78rem; color: var(--muted);
+    margin: 0 auto;
+  }
+  .mock-body { padding: 1.5rem; }
+  .mock-tabs {
+    display: flex; gap: 2px; margin-bottom: 1.2rem;
+    background: var(--card); border-radius: 8px; padding: 4px;
+  }
+  .mock-tab {
+    flex: 1; text-align: center; padding: 6px;
+    border-radius: 6px; font-size: 0.8rem; color: var(--muted);
+  }
+  .mock-tab.active { background: var(--accent); color: #fff; font-weight: 600; }
+  .mock-cycle {
+    text-align: center; font-size: 0.85rem; color: var(--accent);
+    font-weight: 600; margin-bottom: 0.3rem;
+  }
+  .mock-timer {
+    text-align: center;
+    font-family: var(--mono); font-size: 4rem; font-weight: 700;
+    color: #fff; line-height: 1; margin-bottom: 0.8rem;
+  }
+  .mock-progress-wrap { margin-bottom: 0.5rem; }
+  .mock-progress-bg {
+    background: var(--card); border-radius: 4px; height: 8px;
+    overflow: hidden;
+  }
+  .mock-progress-fill {
+    background: var(--accent); height: 100%; width: 38%;
+    border-radius: 4px;
+    animation: progress-anim 3s ease-in-out infinite alternate;
+  }
+  @keyframes progress-anim { to { width: 62%; } }
+  .mock-status {
+    text-align: center; font-size: 0.8rem; color: var(--muted);
+    margin-bottom: 1rem;
+  }
+  .mock-buttons {
+    display: flex; gap: 8px; justify-content: center; margin-bottom: 1.2rem;
+  }
+  .mock-btn {
+    padding: 6px 18px; border-radius: 6px;
+    font-size: 0.8rem; font-weight: 600; border: none;
+  }
+  .mock-btn.primary { background: var(--accent); color: #fff; }
+  .mock-btn.secondary { background: var(--card); color: var(--muted); }
+  .mock-frase {
+    font-size: 0.72rem; color: #555a65; font-style: italic;
+    text-align: center; padding: 0 1rem;
+    border-top: 1px solid var(--border); padding-top: 0.8rem;
+  }
+
+  /* ── STATS MINI ── */
+  .mock-kpis {
+    display: flex; gap: 8px; margin-bottom: 1rem;
+  }
+  .mock-kpi {
+    flex: 1; background: var(--card); border-radius: 8px;
+    padding: 10px; text-align: center;
+  }
+  .mock-kpi-val {
+    font-family: var(--mono); font-size: 1.2rem; font-weight: 700;
+  }
+  .mock-kpi-lbl { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+
+  /* ── SECTION ── */
+  section { padding: 6rem 2rem; }
+  .container { max-width: 1100px; margin: 0 auto; }
+  .section-label {
+    font-size: 0.78rem; font-weight: 600; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--accent);
+    margin-bottom: 0.8rem;
+  }
+  .section-title {
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    font-weight: 700; letter-spacing: -0.02em;
+    line-height: 1.15; margin-bottom: 1rem;
+  }
+  .section-sub {
+    color: var(--muted); font-size: 1.05rem;
+    max-width: 520px; line-height: 1.7;
+  }
+
+  /* ── FEATURES ── */
+  #features { background: var(--surface); }
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.5rem; margin-top: 3rem;
+  }
+  .feature-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.5rem;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .feature-card:hover { border-color: rgba(47,129,247,0.4); transform: translateY(-2px); }
+  .feature-icon {
+    font-size: 1.6rem; margin-bottom: 0.8rem;
+  }
+  .feature-title {
+    font-size: 1rem; font-weight: 600; margin-bottom: 0.4rem;
+  }
+  .feature-desc { font-size: 0.875rem; color: var(--muted); line-height: 1.6; }
+
+  /* ── LOGROS ── */
+  #logros { }
+  .logros-grid {
+    display: flex; flex-wrap: wrap; gap: 1rem;
+    margin-top: 2.5rem;
+  }
+  .logro-chip {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 99px; padding: 8px 20px;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 0.9rem;
+  }
+  .logro-chip.gold { border-color: var(--gold); color: var(--gold); }
+  .logro-num {
+    font-family: var(--mono); font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  /* ── CHANGELOG ── */
+  #changelog { background: var(--surface); }
+  .changelog-list { margin-top: 2.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
+  .changelog-item {
+    display: grid; grid-template-columns: 140px 1fr;
+    gap: 2rem; align-items: start;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .changelog-item:last-child { border-bottom: none; }
+  .changelog-version {
+    font-family: var(--mono); font-size: 0.85rem;
+    color: var(--accent); font-weight: 700;
+  }
+  .changelog-date { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+  .changelog-title { font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem; }
+  .changelog-items { list-style: none; }
+  .changelog-items li {
+    font-size: 0.875rem; color: var(--muted);
+    padding: 3px 0; display: flex; align-items: flex-start; gap: 8px;
+  }
+  .changelog-items li::before { content: '—'; color: var(--accent); flex-shrink: 0; }
+  .tag {
+    display: inline-block; font-size: 0.7rem; font-weight: 600;
+    padding: 2px 8px; border-radius: 99px; margin-left: 6px;
+    vertical-align: middle;
+  }
+  .tag-new { background: rgba(63,185,80,0.15); color: var(--green); }
+  .tag-fix { background: rgba(248,81,73,0.15); color: var(--red); }
+  .tag-improve { background: rgba(47,129,247,0.15); color: var(--accent); }
+
+  /* ── DESCARGA ── */
+  #descarga { text-align: center; }
+  .download-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 3rem 2rem;
+    max-width: 560px; margin: 3rem auto 0;
+    position: relative; overflow: hidden;
+  }
+  .download-box::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--accent), #7c3aed);
+  }
+  .download-version {
+    font-family: var(--mono); font-size: 0.8rem;
+    color: var(--muted); margin-bottom: 1rem;
+  }
+  .download-title { font-size: 1.6rem; font-weight: 700; margin-bottom: 0.5rem; }
+  .download-sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 2rem; }
+  .download-btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: var(--accent); color: #fff;
+    padding: 0.9rem 2.4rem; border-radius: 8px;
+    font-size: 1rem; font-weight: 600; text-decoration: none;
+    transition: background 0.2s, transform 0.15s; margin-bottom: 1rem;
+  }
+  .download-btn:hover { background: var(--accent2); transform: translateY(-1px); }
+  .download-req {
+    font-size: 0.8rem; color: var(--muted);
+  }
+  .download-req a { color: var(--accent); text-decoration: none; }
+  .download-req a:hover { text-decoration: underline; }
+
+  /* ── INSTRUCCIONES ── */
+  .steps {
+    display: flex; gap: 1rem; justify-content: center;
+    flex-wrap: wrap; margin-top: 2.5rem;
+  }
+  .step {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 1rem 1.2rem;
+    width: 180px; text-align: center;
+  }
+  .step-num {
+    font-family: var(--mono); font-size: 1.4rem;
+    font-weight: 700; color: var(--accent); margin-bottom: 0.4rem;
+  }
+  .step-text { font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
+
+  /* ── FOOTER ── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 2rem; text-align: center;
+    font-size: 0.82rem; color: var(--muted);
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  /* ── FLOAT PREVIEW ── */
+  .float-preview {
+    background: #111111; border-radius: 10px;
+    padding: 10px 14px; display: inline-flex;
+    align-items: center; gap: 14px;
+    border: 1px solid #2a2a2a; margin: 2rem auto 0;
+  }
+  .float-left {
+    border-right: 1px solid #2a2a2a; padding-right: 14px;
+    text-align: center;
+  }
+  .float-time {
+    font-family: var(--mono); font-size: 1.6rem; font-weight: 700;
+    color: #fff; line-height: 1;
+  }
+  .float-periodo { font-size: 0.72rem; color: var(--accent); font-weight: 600; margin-top: 3px; }
+  .float-frase { font-size: 0.72rem; color: #8b949e; font-style: italic; max-width: 160px; }
+
+  @media (max-width: 640px) {
+    .nav-links { display: none; }
+    .changelog-item { grid-template-columns: 1fr; gap: 0.5rem; }
+    .mock-timer { font-size: 3rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">⏳ FocusTimer</div>
+  <div class="nav-links">
+    <a href="#features">Features</a>
+    <a href="#logros">Logros</a>
+    <a href="#changelog">Changelog</a>
+    <a href="#descarga">Descargar</a>
+  </div>
+  <a href="#descarga" class="nav-cta">↓ Descargar</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge"><span></span> v4.0 disponible — Windows</div>
+  <h1>Estudiá con<br><em>foco real.</em></h1>
+  <p>Timer Pomodoro para Windows con estadísticas, logros, frases motivacionales y mini-reloj siempre visible. Gratis y sin publicidad.</p>
+  <div class="hero-btns">
+    <a href="#descarga" class="btn-primary">⬇ Descargar gratis</a>
+    <a href="#features" class="btn-secondary">Ver features</a>
+  </div>
+
+  <!-- MOCK APP -->
+  <div class="hero-mock">
+    <div class="mock-bar">
+      <div class="mock-dot" style="background:#f85149"></div>
+      <div class="mock-dot" style="background:#d29922"></div>
+      <div class="mock-dot" style="background:#3fb950"></div>
+      <span class="mock-title">⏳  TIMER</span>
+    </div>
+    <div class="mock-body">
+      <div class="mock-tabs">
+        <div class="mock-tab active">⏱ Timer</div>
+        <div class="mock-tab">📈 Stats</div>
+        <div class="mock-tab">✅ Tareas</div>
+      </div>
+      <div class="mock-cycle">🍅 Pomodoro 2 de 4</div>
+      <div class="mock-timer">18:45</div>
+      <div class="mock-progress-wrap">
+        <div class="mock-progress-bg">
+          <div class="mock-progress-fill"></div>
+        </div>
+      </div>
+      <div class="mock-status">▶ En curso…</div>
+      <div class="mock-buttons">
+        <button class="mock-btn secondary">⏸ Pausar</button>
+        <button class="mock-btn secondary">↺ Reiniciar etapa</button>
+      </div>
+      <div class="mock-frase">"La disciplina es el puente entre metas y logros." — Jim Rohn</div>
+    </div>
+  </div>
+
+  <!-- FLOAT PREVIEW -->
+  <div class="float-preview">
+    <div class="float-left">
+      <div class="float-time">18:45</div>
+      <div class="float-periodo">Pomodoro 2 de 4</div>
+    </div>
+    <div class="float-frase">"La grandeza no es un don. Es entrenamiento." — Kobe Bryant</div>
+  </div>
+  <p style="font-size:0.75rem; color:var(--muted); margin-top:0.5rem;">Mini-reloj flotante siempre visible sobre tu escritorio</p>
+</section>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="container">
+    <div class="section-label">Features</div>
+    <h2 class="section-title">Todo lo que necesitás<br>para estudiar mejor.</h2>
+    <p class="section-sub">Diseñado para estudiantes que quieren resultados reales, no solo un timer.</p>
+
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">⏱</div>
+        <div class="feature-title">Ciclo Pomodoro completo</div>
+        <div class="feature-desc">Foco → Descanso corto → Foco → Descanso largo. Ciclo automático sin intervención. Tiempos configurables con slider.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📈</div>
+        <div class="feature-title">Estadísticas reales</div>
+        <div class="feature-desc">Gráfico de barras por día, horario más productivo, racha de días consecutivos, mejor día histórico y total de horas de estudio.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🏆</div>
+        <div class="feature-title">Sistema de logros</div>
+        <div class="feature-desc">6 hitos desbloqueables: 10, 25, 50, 100, 250 y 500 pomodoros. Notificación dorada al desbloquear cada uno.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💬</div>
+        <div class="feature-title">365 frases motivacionales</div>
+        <div class="feature-desc">Una frase diferente cada día del año de deportistas y competidores. Visible en el timer y en el mini-reloj flotante.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🪟</div>
+        <div class="feature-title">Mini-reloj siempre visible</div>
+        <div class="feature-desc">Ventana flotante transparente sobre tu escritorio. Muestra el tiempo, el periodo actual y la frase del día. Ctrl+H para ocultar.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">✅</div>
+        <div class="feature-title">To-Do integrado</div>
+        <div class="feature-desc">Lista de tareas dentro de la app. Tachado al completar, papelera por tarea, contador de completadas vs pendientes.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔔</div>
+        <div class="feature-title">Sonidos configurables</div>
+        <div class="feature-desc">4 sonidos de Windows distintos. Sonido diferente para foco y descanso. Botón de preview antes de aplicar.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🎯</div>
+        <div class="feature-title">Meta diaria</div>
+        <div class="feature-desc">Configurá cuántos pomodoros querés hacer por día. Barra de progreso circular con porcentaje completado.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⚙</div>
+        <div class="feature-title">Panel de configuración</div>
+        <div class="feature-desc">Panel lateral deslizante con todas las opciones. Guardado instantáneo sin botón. Recuerda tu configuración entre sesiones.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LOGROS -->
+<section id="logros">
+  <div class="container">
+    <div class="section-label">Logros</div>
+    <h2 class="section-title">Desbloqueá hitos<br>mientras estudiás.</h2>
+    <p class="section-sub">Cada pomodoro cuenta. El sistema rastrea tu progreso total y te premia cuando alcanzás un hito.</p>
+    <div class="logros-grid">
+      <div class="logro-chip">📖 Estudiante <span class="logro-num">10 🍅</span></div>
+      <div class="logro-chip">⭐ Dedicado <span class="logro-num">25 🍅</span></div>
+      <div class="logro-chip">🏅 Comprometido <span class="logro-num">50 🍅</span></div>
+      <div class="logro-chip gold">🚀 Experto <span class="logro-num">100 🍅</span></div>
+      <div class="logro-chip gold">💎 Maestro <span class="logro-num">250 🍅</span></div>
+      <div class="logro-chip gold">👑 Leyenda <span class="logro-num">500 🍅</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- CHANGELOG -->
+<section id="changelog">
+  <div class="container">
+    <div class="section-label">Changelog</div>
+    <h2 class="section-title">Historial de versiones.</h2>
+    <p class="section-sub">La app mejora continuamente. Cada versión agrega features y corrige bugs.</p>
+
+    <div class="changelog-list">
+
+      <div class="changelog-item">
+        <div>
+          <div class="changelog-version">v4.0</div>
+          <div class="changelog-date">Jun 2025</div>
+        </div>
+        <div>
+          <div class="changelog-title">Logros, frases y mini-reloj rediseñado</div>
+          <ul class="changelog-items">
+            <li>Sistema de 6 logros desbloqueables con toast dorado <span class="tag tag-new">nuevo</span></li>
+            <li>365 frases motivacionales de deportistas, una por día del año <span class="tag tag-new">nuevo</span></li>
+            <li>Mini-reloj rediseñado: layout rectangular, tiempo + periodo + frase <span class="tag tag-new">nuevo</span></li>
+            <li>Notificaciones toast al terminar timer con estadística rápida <span class="tag tag-new">nuevo</span></li>
+            <li>Frase del día visible también en la card del timer <span class="tag tag-new">nuevo</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="changelog-item">
+        <div>
+          <div class="changelog-version">v3.0</div>
+          <div class="changelog-date">Jun 2025</div>
+        </div>
+        <div>
+          <div class="changelog-title">Stats completas y navegación por pestañas</div>
+          <ul class="changelog-items">
+            <li>Pestaña 📈 Stats con 5 KPIs, gráfico diario y horario productivo <span class="tag tag-new">nuevo</span></li>
+            <li>Navegación por pestañas: Timer · Stats · Tareas <span class="tag tag-new">nuevo</span></li>
+            <li>Racha de días consecutivos en tiempo real <span class="tag tag-new">nuevo</span></li>
+            <li>Gráfico de horario más productivo con pico marcado <span class="tag tag-new">nuevo</span></li>
+            <li>Selector de rango 7d / 30d / Todo el historial <span class="tag tag-new">nuevo</span></li>
+            <li>DB siempre guardada junto al .py — historial nunca se pierde <span class="tag tag-fix">fix</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="changelog-item">
+        <div>
+          <div class="changelog-version">v2.0</div>
+          <div class="changelog-date">Jun 2025</div>
+        </div>
+        <div>
+          <div class="changelog-title">Panel de configuración y paleta azul</div>
+          <ul class="changelog-items">
+            <li>Panel de config deslizante con tuerca en header <span class="tag tag-new">nuevo</span></li>
+            <li>Tiempos con slider + número editable combinados <span class="tag tag-new">nuevo</span></li>
+            <li>4 sonidos de Windows configurables con preview <span class="tag tag-new">nuevo</span></li>
+            <li>Meta diaria con barra circular de progreso <span class="tag tag-new">nuevo</span></li>
+            <li>Botón ↺ Reiniciar etapa actual sin perder ciclo <span class="tag tag-new">nuevo</span></li>
+            <li>Paleta rediseñada: azul oscuro (#0d1117 + #2f81f7) <span class="tag tag-improve">mejora</span></li>
+            <li>Fix: AttributeError self.tray al arrancar <span class="tag tag-fix">fix</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="changelog-item">
+        <div>
+          <div class="changelog-version">v1.0</div>
+          <div class="changelog-date">Jun 2025</div>
+        </div>
+        <div>
+          <div class="changelog-title">Lanzamiento inicial</div>
+          <ul class="changelog-items">
+            <li>Timer Pomodoro con ciclo completo automático</li>
+            <li>Dark mode, barra de progreso lineal, números grandes</li>
+            <li>Mini-reloj flotante siempre visible</li>
+            <li>Historial SQLite con gráfico de barras semanal</li>
+            <li>To-Do básico con tachado y papelera</li>
+            <li>Sonido al terminar sesión</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- DESCARGA -->
+<section id="descarga">
+  <div class="container">
+    <div class="section-label">Descarga</div>
+    <h2 class="section-title">Listo para usar.</h2>
+    <p class="section-sub">Un solo archivo Python. Doble clic en el .bat y arranca.</p>
+
+    <div class="download-box">
+      <div class="download-version">Versión 4.0 — Windows 10/11</div>
+      <div class="download-title">FocusTimer</div>
+      <div class="download-sub">pomodoro.py + iniciar_pomodoro.bat</div>
+      <a href="pomodoro.py" download class="download-btn">⬇ Descargar pomodoro.py</a><br>
+      <a href="iniciar_pomodoro.bat" download class="download-btn" style="background:var(--card); color:var(--text); border:1px solid var(--border); margin-top:8px;">⬇ Descargar iniciar_pomodoro.bat</a>
+      <div class="download-req" style="margin-top:1.2rem;">
+        Requiere <a href="https://www.python.org/downloads/" target="_blank">Python 3.10+</a> instalado con "Add to PATH" marcado.
+        El .bat instala las dependencias automáticamente.
+      </div>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">01</div>
+        <div class="step-text">Descargá los dos archivos en la misma carpeta</div>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <div class="step-text">Doble clic en iniciar_pomodoro.bat</div>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <div class="step-text">Primera vez instala dependencias (~30 seg)</div>
+      </div>
+      <div class="step">
+        <div class="step-num">04</div>
+        <div class="step-text">¡La app se abre y ya podés estudiar!</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <p>FocusTimer · Hecho con Python + customtkinter · 
+  <a href="https://github.com" target="_blank">GitHub</a> · 
+  Gratis y open source</p>
+</footer>
+
+</body>
+</html>
